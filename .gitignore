@@ -1,0 +1,10 @@
+# downloaded structures and API cache — regenerate with the scripts, never commit
+structures/
+cache/
+*.cif
+*.pdb
+
+# python
+.venv/
+__pycache__/
+*.pyc

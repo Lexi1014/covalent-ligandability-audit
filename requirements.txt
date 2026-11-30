@@ -1,0 +1,5 @@
+biopython>=1.83
+freesasa>=2.2
+requests>=2.31
+pandas>=2.0
+matplotlib>=3.7
