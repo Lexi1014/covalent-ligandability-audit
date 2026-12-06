@@ -2,6 +2,20 @@
 
 Everything here is deliberately model-free: these are physical descriptions of
 the site, computed consistently across every target and structure.
+
+Each descriptor is reported twice, because the answer depends on what you count
+as "the environment":
+
+  *_complex / no suffix   the whole deposited asymmetric unit, every chain
+  *_chain                 the cysteine's own chain only
+
+The two differ whenever another chain packs against the site. In the PDB that
+happens for both biological reasons (a genuine dimer interface) and
+crystallographic ones (lattice contacts in an arbitrarily chosen asymmetric
+unit), and the deposited file does not distinguish them. Any comparison between
+two cysteines that are crystallised in different oligomeric states will be
+confounded unless the chain-only columns are used, so both are written out and
+the choice is left to the analysis step.
 """
 from __future__ import annotations
 
@@ -55,7 +69,13 @@ def _as_structure(model) -> BioStructure:
 
 
 def _sasa_by_atom(model) -> dict[tuple[str, str, str], float]:
-    """{(chain, residue_number, atom_name): area} for protein atoms."""
+    """{(chain, residue_number, atom_name): area} for protein atoms.
+
+    NOTE: the residue key is the author number only; a structure using insertion
+    codes (100 and 100A) collapses both onto one key. Upstream numbering skips
+    insertion-code residues, so this is latent rather than active, but it is the
+    reason to treat a missing SG as `sg_not_in_sasa` rather than assume zero.
+    """
     s = freesasa.structureFromBioPDB(_as_structure(model), options=_SASA_OPTS)
     result = freesasa.calc(s)
     areas: dict[tuple[str, str, str], float] = {}
@@ -75,8 +95,18 @@ def _chain_only(model, chain_id: str):
 
 
 def measure_site(structure, chain_id: str, auth_resseq: int,
-                 aromatic_radius: float = 6.0, basic_radius: float = 8.0) -> dict | None:
-    """Measure the environment of one cysteine. Returns None if it isn't there."""
+                 aromatic_radius: float = 6.0, basic_radius: float = 8.0,
+                 sasa_cache: dict | None = None) -> dict | None:
+    """Measure the environment of one cysteine. Returns None if it isn't there.
+
+    Neighbour counts and sulfur exposure are each returned twice: once over the
+    whole asymmetric unit, once over the cysteine's own chain alone (see the
+    module docstring).
+
+    `sasa_cache` is an optional dict owned by the caller, reused across the
+    chains of one structure. The whole-complex SASA is identical for every chain
+    of a given file, so caching it turns N freesasa runs per entry into one.
+    """
     model = _first_model(structure)
     if chain_id not in [c.id for c in model]:
         return None
@@ -104,9 +134,15 @@ def measure_site(structure, chain_id: str, auth_resseq: int,
     sg = residue["SG"]
 
     # --- solvent exposure of the reactive sulfur -------------------------
+    cache = sasa_cache if sasa_cache is not None else {}
     try:
-        complex_areas = _sasa_by_atom(model)
-        chain_areas = _sasa_by_atom(_chain_only(model, chain_id))
+        if "complex" not in cache:                # identical for every chain here
+            cache["complex"] = _sasa_by_atom(model)
+        complex_areas = cache["complex"]
+        ckey = ("chain", chain_id)
+        if ckey not in cache:
+            cache[ckey] = _sasa_by_atom(_chain_only(model, chain_id))
+        chain_areas = cache[ckey]
     except Exception as exc:                      # freesasa chokes on odd files
         return {"status": f"sasa_failed:{type(exc).__name__}", "resname": resname}
 
@@ -121,19 +157,35 @@ def measure_site(structure, chain_id: str, auth_resseq: int,
                      if a.get_parent().id[0] == " " and a.element != "H"]
     ns = NeighborSearch(protein_atoms)
 
-    def residues_within(radius: float, names: set[str]) -> int:
+    def residues_within(radius: float, names: set[str], own_chain_only: bool) -> int:
         found = set()
         for atom in ns.search(sg.coord, radius):
             res = atom.get_parent()
             if res is residue:
                 continue
+            if own_chain_only and res.get_parent().id != chain_id:
+                continue
             if res.get_resname().strip() in names:
                 found.add((res.get_parent().id, res.id[1]))
         return len(found)
 
-    n_aromatic = residues_within(aromatic_radius, AROMATIC)
-    n_basic = residues_within(basic_radius, BASIC)
-    n_heavy_8 = len([a for a in ns.search(sg.coord, 8.0) if a.get_parent() is not residue])
+    def heavy_within(radius: float, own_chain_only: bool) -> int:
+        return len([a for a in ns.search(sg.coord, radius)
+                    if a.get_parent() is not residue
+                    and not (own_chain_only and a.get_parent().get_parent().id != chain_id)])
+
+    n_aromatic = residues_within(aromatic_radius, AROMATIC, False)
+    n_basic = residues_within(basic_radius, BASIC, False)
+    n_heavy_8 = heavy_within(8.0, False)
+
+    n_aromatic_own = residues_within(aromatic_radius, AROMATIC, True)
+    n_basic_own = residues_within(basic_radius, BASIC, True)
+    n_heavy_8_own = heavy_within(8.0, True)
+
+    # How much of this site is contributed by other chains. 0 means the whole
+    # environment is intrachain and the two scopes agree.
+    n_chains_in_shell = len({a.get_parent().get_parent().id
+                             for a in ns.search(sg.coord, 8.0)})
 
     # --- is anything bound in this site? (outlier hunting) ----------------
     ligand_name, ligand_dist = None, None
@@ -154,9 +206,14 @@ def measure_site(structure, chain_id: str, auth_resseq: int,
         "sg_sasa_complex": round(sg_sasa_complex, 2),
         "sg_sasa_chain": round(sg_sasa_chain, 2),
         "sg_rel_exposure": round(sg_sasa_complex / SG_REF_SASA, 4),
+        "sg_rel_exposure_chain": round(sg_sasa_chain / SG_REF_SASA, 4),
         "n_aromatic_6A": n_aromatic,
         "n_basic_8A": n_basic,
         "n_heavy_atoms_8A": n_heavy_8,
+        "n_aromatic_6A_chain": n_aromatic_own,
+        "n_basic_8A_chain": n_basic_own,
+        "n_heavy_atoms_8A_chain": n_heavy_8_own,
+        "n_chains_in_8A_shell": n_chains_in_shell,
         "ligand_within_5A": ligand_name,
         "ligand_min_dist": ligand_dist,
     }
