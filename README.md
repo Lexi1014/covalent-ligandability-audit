@@ -77,5 +77,7 @@ neighbours placed at known distances.
 
 ## Data
 
-Targets and their drug-bound cysteines are from the published literature; all structural data
-is from the RCSB PDB. Cysteine positions in `targets.csv` are UniProt numbering.
+The target list derives from materials shared by Edina Rosta group at UCL. Each row's drug,
+cysteine position and supporting citation are in `targets.csv`, which also records approval
+status and what evidence pins each residue. All structural data is from the RCSB PDB.
+Cysteine positions are UniProt numbering.
