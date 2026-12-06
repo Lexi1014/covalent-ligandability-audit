@@ -11,9 +11,10 @@ binding, so what matters is whether the sulfur is reachable and reactive.
 
 This repository measures both kinds of property, for eleven cysteines reported as
 covalent drug or probe targets, across **every experimental structure of each target
-in the PDB** — 1,501 entries, 3,195 chains. Approval status and the evidence behind
-each residue assignment are in `targets.csv`; one row (ALK C1156) is retained as a
-non-covalent control, so sites can be compared on physical description alone.
+in the PDB** — 1,501 entries, 3,195 chains. No model in the loop: the same geometry is
+applied everywhere, so sites can be compared on physical description alone. Approval status
+and the evidence behind each residue assignment are in `targets.csv`; one row (ALK C1156)
+is retained as a non-covalent control.
 
 Measured per cysteine, per chain:
 
@@ -77,7 +78,7 @@ neighbours placed at known distances.
 
 ## Data
 
-The target list derives from materials shared by Edina Rosta group at UCL. Each row's drug,
+The target list derives from materials shared by the Rosta group at UCL. Each row's drug,
 cysteine position and supporting citation are in `targets.csv`, which also records approval
 status and what evidence pins each residue. All structural data is from the RCSB PDB.
 Cysteine positions are UniProt numbering.
