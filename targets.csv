@@ -1,12 +1,12 @@
 gene,uniprot,cys_uniprot,drug,note
-ERBB2,P04626,805,neratinib,FDA-approved; kinase hinge acrylamide cysteine
-ALK,Q9UM73,1156,brigatinib,FDA-approved class; ATP-pocket solvent front
-FGFR2,P21802,491,futibatinib,FDA-approved; P-loop ATP pocket
-FGFR1,P11362,488,futibatinib,FDA-approved; P-loop ATP pocket
-MurA,P0A749,115,fosfomycin,FDA-approved; bacterial catalytic nucleophile
-JAK3,P52333,909,ritlecitinib,FDA-approved; catalytic cleft
-TP53,P04637,124,APR-246,co-equal covalent site with C277 (PMID 29670092)
-TP53,P04637,277,APR-246,co-equal covalent site with C124 (PMID 29670092)
+ERBB2,P04626,805,neratinib,FDA-approved; kinase hinge acrylamide cysteine; residue assignment from PMID 22888144 (MS/MS)
+ALK,Q9UM73,1156,brigatinib,brigatinib is a REVERSIBLE ATP-site inhibitor; no citation supports a covalent drug at C1156; retained as a non-covalent control
+FGFR2,P21802,491,futibatinib,FDA-approved; P-loop ATP pocket; residue assignment from PMID 30600916 (PDB 6MZW)
+FGFR1,P11362,488,futibatinib,FDA-approved; P-loop ATP pocket; residue assignment from PMID 30600916 (PDB 6MZW)
+MurA,P0A749,115,fosfomycin,FDA-approved; bacterial catalytic nucleophile; structure is E. cloacae MurA (PMID 15531591)
+JAK3,P52333,909,ritlecitinib,FDA-approved; catalytic cleft; Cys unique among JAK isoforms but shared with 5 TEC-family kinases (PMID 31082193)
+TP53,P04637,124,APR-246,APR-246 is not approved (phase 3 missed endpoint); C124 required for functional reactivation; direct covalent evidence weak (PMID 29670092)
+TP53,P04637,277,APR-246,APR-246 is not approved; C277 is the primary covalent site (PMID 29670092)
 EGFR,P00533,797,osimertinib,FDA-approved; kinase hinge
 BTK,Q06187,481,ibrutinib,FDA-approved; kinase hinge
 KRAS,P01116,12,sotorasib,FDA-approved; G12C mutant only
