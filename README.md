@@ -9,10 +9,11 @@ C481, osimertinib to EGFR C797, sotorasib to KRAS G12C. Structure-based models o
 greasy aromatic residues. Covalent chemistry has different requirements — the warhead does the
 binding, so what matters is whether the sulfur is reachable and reactive.
 
-This repository measures both kinds of property, for eleven clinically validated covalent
-drug-target cysteines, across **every experimental structure of each target in the PDB** —
-1,105 entries, 3,194 chains. No model in the loop: the same geometry is applied everywhere, so
-sites can be compared on physical description alone.
+This repository measures both kinds of property, for eleven cysteines reported as
+covalent drug or probe targets, across **every experimental structure of each target
+in the PDB** — 1,501 entries, 3,195 chains. Approval status and the evidence behind
+each residue assignment are in `targets.csv`; one row (ALK C1156) is retained as a
+non-covalent control, so sites can be compared on physical description alone.
 
 Measured per cysteine, per chain:
 
@@ -23,9 +24,7 @@ Measured per cysteine, per chain:
 
 ## Two results worth the repository
 
-**Single descriptors vary enormously between targets of the same class.** Median sulfur
-exposure ranges from 0.05 (ALK C1156) to 1.16 (KRAS C12) across sites that are all drugged by
-approved covalent inhibitors. Any analysis treating "covalent target" as a structurally
+**Single descriptors vary enormously between targets of the same class.** Median sulfur exposure ranges from 0.05 (ALK C1156) to 1.16 (KRAS C12) across sites conventionally grouped together as covalent drug targets. Any analysis treating "covalent target" as a structurally
 coherent category should look at this spread first.
 
 **Pooling by chain is a trap.** The PDB is a record of what people chose to crystallise, not a
