@@ -103,9 +103,77 @@ def test_measure_site(tmp: Path):
     print("sentinels:    not_cysteine / residue_absent handled OK")
 
 
+def test_chain_scope(tmp: Path):
+    """Neighbour counts must not silently absorb residues from other chains.
+
+    The deposited asymmetric unit is an arbitrary crystallographic choice. Two
+    cysteines compared across structures with different chain content are not
+    comparable on complex-wide counts, so the chain-only columns exist and this
+    test pins the difference.
+    """
+    def write(path: Path, with_chain_b: bool):
+        lines, serial = [], 1
+
+        def add(name, resname, chain, resseq, xyz):
+            nonlocal serial
+            lines.append(_atom_line(serial, name, resname, chain, resseq, xyz))
+            serial += 1
+
+        for nm, xyz in [("N", (-3, 1, 0)), ("CA", (-2, 0, 0)), ("C", (-2.5, -1.4, 0)),
+                        ("O", (-3.7, -1.6, 0)), ("CB", (-1, 0.3, 0.9)), ("SG", (0, 0, 0))]:
+            add(nm, "CYS", "A", 100, xyz)
+        for i, nm in enumerate(["CA", "CB", "CG"]):          # own-chain PHE at 5 A
+            add(nm, "PHE", "A", 101, (5.0 + i * 0.4, 0, 0))
+        if with_chain_b:                                      # contacting second chain
+            for i, nm in enumerate(["CA", "CB", "CG"]):
+                add(nm, "TRP", "B", 200, (0, 4.5 + i * 0.3, 0))
+            for i, nm in enumerate(["CA", "CB", "CG"]):
+                add(nm, "TYR", "B", 201, (0, 0, 4.0 + i * 0.3))
+            for i, nm in enumerate(["CA", "CB", "CG"]):
+                add(nm, "ARG", "B", 202, (0, -7.0 - i * 0.3, 0))
+        lines.append("END")
+        path.write_text("\n".join(lines) + "\n")
+
+    solo, pair = tmp / "solo.pdb", tmp / "pair.pdb"
+    write(solo, False)
+    write(pair, True)
+    a = measure.measure_site(measure.load_structure(solo), "A", 100)
+    b = measure.measure_site(measure.load_structure(pair), "A", 100)
+
+    # complex-wide counts move when a second chain is added...
+    assert a["n_aromatic_6A"] == 1, a
+    assert b["n_aromatic_6A"] == 3, b
+    assert b["n_basic_8A"] == 1 and a["n_basic_8A"] == 0, (a, b)
+    assert b["n_heavy_atoms_8A"] > a["n_heavy_atoms_8A"]
+    assert b["sg_rel_exposure"] < a["sg_rel_exposure"]
+
+    # ...and the chain-only counts do not. This is the whole point.
+    for field in ("n_aromatic_6A_chain", "n_basic_8A_chain",
+                  "n_heavy_atoms_8A_chain", "sg_rel_exposure_chain"):
+        assert a[field] == b[field], (field, a[field], b[field])
+
+    assert a["n_chains_in_8A_shell"] == 1 and b["n_chains_in_8A_shell"] == 2
+    print("chain scope:  complex counts 1->3 aromatic, chain-only counts stable  OK")
+
+
+def test_sasa_cache(tmp: Path):
+    """A caller-supplied cache must not change any measured value."""
+    pdb = tmp / "cache.pdb"
+    _synthetic_pdb(pdb)
+    st = measure.load_structure(pdb)
+    cache: dict = {}
+    first = measure.measure_site(st, "A", 100, sasa_cache=cache)
+    second = measure.measure_site(st, "A", 100, sasa_cache=cache)
+    uncached = measure.measure_site(st, "A", 100)
+    assert first == second == uncached, (first, second, uncached)
+    print("sasa cache:   cached and uncached measurements identical  OK")
+
+
 if __name__ == "__main__":
     import tempfile
     test_uniprot_to_auth_mapping()
     with tempfile.TemporaryDirectory() as d:
         test_measure_site(Path(d))
+        test_chain_scope(Path(d))
+        test_sasa_cache(Path(d))
     print("\nall tests passed")
