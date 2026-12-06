@@ -18,8 +18,10 @@ from cys_ensemble import measure, rcsb
 
 FIELDS = ["gene", "uniprot", "cys_uniprot", "drug", "entry_id",
           "auth_asym_id", "auth_resseq", "status", "resname", "sg_sasa_complex",
-          "sg_sasa_chain", "sg_rel_exposure", "n_aromatic_6A", "n_basic_8A",
-          "n_heavy_atoms_8A", "ligand_within_5A", "ligand_min_dist"]
+          "sg_sasa_chain", "sg_rel_exposure", "sg_rel_exposure_chain",
+          "n_aromatic_6A", "n_basic_8A", "n_heavy_atoms_8A",
+          "n_aromatic_6A_chain", "n_basic_8A_chain", "n_heavy_atoms_8A_chain",
+          "n_chains_in_8A_shell", "ligand_within_5A", "ligand_min_dist"]
 
 
 def main() -> None:
@@ -48,8 +50,12 @@ def main() -> None:
             failures += 1
             continue
 
+        # one cache per entry: the whole-complex SASA is the same for all its
+        # chains, so this collapses N freesasa runs into one
+        sasa_cache: dict = {}
         for r in chains:
-            result = measure.measure_site(structure, r["auth_asym_id"], int(r["auth_resseq"]))
+            result = measure.measure_site(structure, r["auth_asym_id"], int(r["auth_resseq"]),
+                                          sasa_cache=sasa_cache)
             if result is None:
                 result = {"status": "chain_absent"}
             out_rows.append({**{k: r.get(k) for k in FIELDS if k in r}, **result})
