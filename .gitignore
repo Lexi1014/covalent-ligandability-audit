@@ -8,3 +8,15 @@ cache/
 .venv/
 __pycache__/
 *.pyc
+
+# derived tables: large and regenerable from the scripts
+alphafold_measurements.csv
+cysdb_labels.csv
+cysdb_quantified.csv
+cysdb_training_labels.csv
+w3_training_table.csv
+af_models/
+
+# macOS
+.DS_Store
+.pytest_cache/

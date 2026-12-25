@@ -17,10 +17,18 @@ import pandas as pd
 MISSED, CAUGHT = "#3B6FD4", "#D9822B"     # CVD-validated pair; legend + labels carry identity
 INK, MUTED = "#1F2328", "#6B7280"
 
+# The lab's own index carries a `group` column splitting the targets into the
+# ones its model caught and the ones it missed. The public targets.csv does
+# not: that split is the lab's, and its threshold is not ours to publish. So
+# every grouping here is optional — without the column the script runs, plots
+# one series and says so, rather than failing on a KeyError.
+GROUP_KEYS = lambda df: (["group"] if "group" in df.columns else [])
+
 
 def summarise(df: pd.DataFrame) -> pd.DataFrame:
     ok = df[df["status"] == "ok"]
-    g = ok.groupby(["gene", "cys_uniprot", "group"], as_index=False).agg(
+    keys = ["gene", "cys_uniprot"] + GROUP_KEYS(ok)
+    g = ok.groupby(keys, as_index=False).agg(
         n_chains=("entry_id", "size"),
         n_entries=("entry_id", "nunique"),
         sg_exposure_median=("sg_rel_exposure", "median"),
@@ -30,18 +38,19 @@ def summarise(df: pd.DataFrame) -> pd.DataFrame:
         basic_median=("n_basic_8A", "median"),
         with_ligand=("ligand_within_5A", lambda s: s.notna().sum()),
     )
-    return g.sort_values(["group", "sg_exposure_median"])
+    return g.sort_values(GROUP_KEYS(g) + ["sg_exposure_median"])
 
 
 def strip_plot(ok: pd.DataFrame, column: str, xlabel: str, title: str, out: Path) -> None:
-    order = (ok.groupby(["gene", "cys_uniprot", "group"])[column].median()
-               .reset_index().sort_values(["group", column]))
+    grouped = GROUP_KEYS(ok)
+    order = (ok.groupby(["gene", "cys_uniprot"] + grouped)[column].median()
+               .reset_index().sort_values(grouped + [column]))
     labels, fig_h = [], max(3.0, 0.52 * len(order) + 1.6)
     fig, ax = plt.subplots(figsize=(8.2, fig_h))
 
     for y, row in enumerate(order.itertuples()):
         sub = ok[(ok["gene"] == row.gene) & (ok["cys_uniprot"] == row.cys_uniprot)]
-        colour = MISSED if row.group == "missed" else CAUGHT
+        colour = CAUGHT if not grouped else (MISSED if row.group == "missed" else CAUGHT)
         jitter = (pd.Series(range(len(sub))) % 7 - 3) / 26.0
         ax.scatter(sub[column], [y] * len(sub) + jitter, s=26, alpha=0.5,
                    color=colour, edgecolors="white", linewidths=0.6, zorder=2)
@@ -62,12 +71,13 @@ def strip_plot(ok: pd.DataFrame, column: str, xlabel: str, title: str, out: Path
     ax.spines["bottom"].set_color("#D1D5DB")
     ax.tick_params(colors=MUTED, length=0)
 
-    handles = [plt.Line2D([], [], marker="o", linestyle="", color=MISSED,
-                          label="missed by the model (L < 0.32)"),
-               plt.Line2D([], [], marker="o", linestyle="", color=CAUGHT,
-                          label="caught by the model")]
-    ax.legend(handles=handles, fontsize=9, frameon=False, ncol=2,
-              loc="upper center", bbox_to_anchor=(0.5, -0.16 / (fig_h / 6)))
+    if grouped:
+        handles = [plt.Line2D([], [], marker="o", linestyle="", color=MISSED,
+                              label="missed by the model"),
+                   plt.Line2D([], [], marker="o", linestyle="", color=CAUGHT,
+                              label="caught by the model")]
+        ax.legend(handles=handles, fontsize=9, frameon=False, ncol=2,
+                  loc="upper center", bbox_to_anchor=(0.5, -0.16 / (fig_h / 6)))
     fig.tight_layout()
     fig.savefig(out, dpi=200)
     print(f"wrote {out}")
@@ -86,6 +96,9 @@ def main() -> None:
     if ok.empty:
         raise SystemExit("no successfully measured sites — check step 2 output")
 
+    if "group" not in ok.columns:
+        print("note: the index carries no 'group' column, so every target is "
+              "plotted as one series\n")
     summary = summarise(df)
     summary.to_csv(outdir / "per_target_summary.csv", index=False)
     print(f"wrote {outdir / 'per_target_summary.csv'}\n")

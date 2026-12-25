@@ -29,6 +29,11 @@ from Bio.PDB.Structure import Structure as BioStructure
 
 import freesasa
 
+# freesasa warns once per atom that it is guessing an element from the atom
+# name. That is expected for every structure we read, and over a proteome-
+# scale run it is millions of lines of stderr, so silence it.
+freesasa.setVerbosity(freesasa.silent)
+
 AROMATIC = {"PHE", "TRP", "TYR"}
 BASIC = {"ARG", "LYS", "HIS"}
 # Normalisation constant for SG exposure. Roughly the solvent-accessible area of

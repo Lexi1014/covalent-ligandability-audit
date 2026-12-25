@@ -81,8 +81,8 @@ def test_uniprot_to_auth_mapping():
     print("mapping:      UniProt 488 -> entity 99 -> auth 560  OK")
 
 
-def test_measure_site(tmp: Path):
-    pdb = tmp / "synthetic.pdb"
+def test_measure_site(tmp_path: Path):
+    pdb = tmp_path / "synthetic.pdb"
     _synthetic_pdb(pdb)
     st = measure.load_structure(pdb)
     out = measure.measure_site(st, "A", 100)
@@ -103,7 +103,7 @@ def test_measure_site(tmp: Path):
     print("sentinels:    not_cysteine / residue_absent handled OK")
 
 
-def test_chain_scope(tmp: Path):
+def test_chain_scope(tmp_path: Path):
     """Neighbour counts must not silently absorb residues from other chains.
 
     The deposited asymmetric unit is an arbitrary crystallographic choice. Two
@@ -134,7 +134,7 @@ def test_chain_scope(tmp: Path):
         lines.append("END")
         path.write_text("\n".join(lines) + "\n")
 
-    solo, pair = tmp / "solo.pdb", tmp / "pair.pdb"
+    solo, pair = tmp_path / "solo.pdb", tmp_path / "pair.pdb"
     write(solo, False)
     write(pair, True)
     a = measure.measure_site(measure.load_structure(solo), "A", 100)
@@ -156,9 +156,9 @@ def test_chain_scope(tmp: Path):
     print("chain scope:  complex counts 1->3 aromatic, chain-only counts stable  OK")
 
 
-def test_sasa_cache(tmp: Path):
+def test_sasa_cache(tmp_path: Path):
     """A caller-supplied cache must not change any measured value."""
-    pdb = tmp / "cache.pdb"
+    pdb = tmp_path / "cache.pdb"
     _synthetic_pdb(pdb)
     st = measure.load_structure(pdb)
     cache: dict = {}
@@ -169,11 +169,32 @@ def test_sasa_cache(tmp: Path):
     print("sasa cache:   cached and uncached measurements identical  OK")
 
 
+
+
+
+# --- AlphaFold helpers -------------------------------------------------------
+
+from cys_ensemble import alphafold
+
+
+def test_is_isoform():
+    assert alphafold.is_isoform("Q8WXH0-2")
+    assert not alphafold.is_isoform("Q8WXH0")
+
+
+def test_model_url():
+    assert alphafold.model_url("P04637", version=6) == (
+        "https://alphafold.ebi.ac.uk/files/AF-P04637-F1-model_v6.cif")
+
+
 if __name__ == "__main__":
     import tempfile
+
     test_uniprot_to_auth_mapping()
     with tempfile.TemporaryDirectory() as d:
         test_measure_site(Path(d))
         test_chain_scope(Path(d))
         test_sasa_cache(Path(d))
+    test_is_isoform()
+    test_model_url()
     print("\nall tests passed")
